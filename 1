@@ -1,0 +1,137 @@
+CREATE DATABASE QuanLyVeTheThao;
+GO
+
+USE QuanLyVeTheThao;
+GO
+
+CREATE TABLE SuKien (
+    MaSuKien INT IDENTITY(1,1) PRIMARY KEY,
+    TenSuKien NVARCHAR(100) NOT NULL,
+    NgayToChuc DATE NOT NULL,
+    DiaDiem NVARCHAR(200) NOT NULL
+);
+
+CREATE TABLE PhongVe (
+    MaPhongVe INT IDENTITY(1,1) PRIMARY KEY,
+    TenPhongVe NVARCHAR(100) NOT NULL,
+    DiaChi NVARCHAR(200) NOT NULL
+);
+
+CREATE TABLE KhachHang (
+    MaKH INT IDENTITY(1,1) PRIMARY KEY,
+    HoTen NVARCHAR(100) NOT NULL,
+    SoDienThoai NVARCHAR(15) UNIQUE,
+    DiaChi NVARCHAR(200)
+);
+
+CREATE TABLE ChoNgoi (
+    MaChoNgoi INT IDENTITY(1,1) PRIMARY KEY,
+    MaSuKien INT NOT NULL,
+    SoGhe NVARCHAR(10) NOT NULL,
+    LoaiCho NVARCHAR(50) NOT NULL,
+    CONSTRAINT FK_ChoNgoi_SuKien FOREIGN KEY (MaSuKien) REFERENCES SuKien(MaSuKien)
+);
+
+CREATE TABLE Ve (
+    MaVe INT IDENTITY(1,1) PRIMARY KEY,
+    MaSuKien INT NOT NULL,
+    MaPhongVe INT NOT NULL,
+    MaKH INT NULL,
+    LoaiVe NVARCHAR(50) NOT NULL,
+    GiaVe DECIMAL(10,2) NOT NULL,
+    MaChoNgoi INT NULL,
+    CONSTRAINT FK_Ve_SuKien FOREIGN KEY (MaSuKien) REFERENCES SuKien(MaSuKien),
+    CONSTRAINT FK_Ve_PhongVe FOREIGN KEY (MaPhongVe) REFERENCES PhongVe(MaPhongVe),
+    CONSTRAINT FK_Ve_KhachHang FOREIGN KEY (MaKH) REFERENCES KhachHang(MaKH),
+    CONSTRAINT FK_Ve_ChoNgoi FOREIGN KEY (MaChoNgoi) REFERENCES ChoNgoi(MaChoNgoi)
+);
+
+INSERT INTO SuKien (TenSuKien, NgayToChuc, DiaDiem) VALUES
+('Bong da: Viet Nam vs Thai Lan', '2025-12-15', 'SVĐ My Dinh'),
+('Bong ro: Ha Noi vs Da Nang', '2025-12-20', 'Nha thi dau TDTT Ha Noi'),
+('Quan vot: Giai Viet Nam mo rong', '2025-11-30', 'SVĐ Quan vot Phu Tho'),
+('Boi loi: Giai quoc gia', '2025-12-05', 'Ho boi My Dinh'),
+('Dien kinh: Giai toan quoc', '2025-12-10', 'SVĐ Quoc gia My Dinh');
+
+INSERT INTO PhongVe (TenPhongVe, DiaChi) VALUES
+('Phong ve Ha Noi', '123 Pho Hue, Ha Noi'),
+('Phong ve Da Nang', '45 Bach Dang, Da Nang'),
+('Phong ve TP.HCM', '67 Le Loi, TP.HCM'),
+('Phong ve Can Tho', '12 Nguyen Van Cu, Can Tho'),
+('Phong ve Hai Phong', '89 Le Loi, Hai Phong');
+
+INSERT INTO KhachHang (HoTen, SoDienThoai, DiaChi) VALUES
+('Nguyen Van A', '0912345678', 'Ha Noi'),
+('Tran Thi B', '0987654321', 'Da Nang'),
+('Le Van C', '0909123456', 'TP.HCM'),
+('Pham Thi D', '0911222333', 'Can Tho'),
+('Hoang Van E', '0933444555', 'Hai Phong');
+
+INSERT INTO ChoNgoi (MaSuKien, SoGhe, LoaiCho) VALUES
+(1, 'A1', 'VIP'),
+(1, 'A2', 'VIP'),
+(2, 'B1', 'Thuong'),
+(3, 'C1', 'VIP'),
+(4, 'D1', 'Thuong');
+
+INSERT INTO Ve (MaSuKien, MaPhongVe, MaKH, LoaiVe, GiaVe, MaChoNgoi) VALUES
+(1, 1, 1, 'VIP', 1000000, 1),
+(1, 1, 2, 'VIP', 1000000, 2),
+(2, 2, 3, 'Thuong', 500000, 3),
+(3, 3, 4, 'VIP', 800000, 4),
+(4, 4, 5, 'Thuong', 400000, 5);
+
+
+IF OBJECT_ID('BanVe', 'P') IS NOT NULL
+    DROP PROCEDURE BanVe;
+GO
+
+CREATE PROCEDURE BanVe
+    @MaSuKien INT,
+    @MaPhongVe INT,
+    @MaKH INT,
+    @LoaiVe NVARCHAR(50),
+    @GiaVe DECIMAL(10,2),
+    @MaChoNgoi INT = NULL
+AS
+BEGIN
+    IF @MaChoNgoi IS NOT NULL
+    BEGIN
+        IF EXISTS (
+            SELECT 1 
+            FROM Ve 
+            WHERE MaSuKien = @MaSuKien AND MaChoNgoi = @MaChoNgoi
+        )
+        BEGIN
+            PRINT 'Loi: Ghe nay đa dươc ban cho su kien nay!';
+            RETURN;
+        END
+    END
+
+    INSERT INTO Ve (MaSuKien, MaPhongVe, MaKH, LoaiVe, GiaVe, MaChoNgoi)
+    VALUES (@MaSuKien, @MaPhongVe, @MaKH, @LoaiVe, @GiaVe, @MaChoNgoi);
+
+    PRINT 'Vé đã đươc bán thành công!';
+END;
+GO
+--Gọi
+EXEC BanVe 1, 1, 3, 'VIP', 1000000, 3;
+
+
+CREATE VIEW BaoCaoDoanhThu AS
+SELECT 
+    SK.TenSuKien,
+    COUNT(V.MaVe) AS SoVeDaBan,
+    SUM(V.GiaVe) AS TongDoanhThu
+FROM Ve V
+JOIN SuKien SK ON V.MaSuKien = SK.MaSuKien
+GROUP BY SK.TenSuKien;
+
+SELECT * FROM BaoCaoDoanhThu;
+
+IF OBJECT_ID('Ve', 'U') IS NOT NULL DROP TABLE Ve;
+IF OBJECT_ID('ChoNgoi', 'U') IS NOT NULL DROP TABLE ChoNgoi;
+IF OBJECT_ID('KhachHang', 'U') IS NOT NULL DROP TABLE KhachHang;
+IF OBJECT_ID('PhongVe', 'U') IS NOT NULL DROP TABLE PhongVe;
+IF OBJECT_ID('SuKien', 'U') IS NOT NULL DROP TABLE SuKien;
+GO
